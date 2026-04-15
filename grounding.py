@@ -16,13 +16,15 @@ def _init_vertex() -> None:
     location = os.getenv("GOOGLE_CLOUD_LOCATION")
     credentials_path = os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
 
-    if not project_id or not location or not credentials_path:
+    if not project_id or not location:
         raise ValueError(
-            "GOOGLE_CLOUD_PROJECT, GOOGLE_CLOUD_LOCATION, and "
-            "GOOGLE_APPLICATION_CREDENTIALS must be set in .env."
+            "GOOGLE_CLOUD_PROJECT and GOOGLE_CLOUD_LOCATION must be set."
         )
 
-    os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = credentials_path
+    # If a service-account file path is provided, use it. Otherwise rely on ADC
+    # (Cloud Run default service account / workload identity).
+    if credentials_path:
+        os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = credentials_path
     vertexai.init(project=project_id, location=location)
 
 
