@@ -1,5 +1,6 @@
 import os
 import hashlib
+import logging
 from fastapi import FastAPI, HTTPException
 from dotenv import load_dotenv
 from schemas import RouteRequest, RouteResponse
@@ -7,6 +8,7 @@ from grounding import analyze_safety
 from routes import get_walking_route
 
 load_dotenv()
+logger = logging.getLogger("belaku.api")
 
 app = FastAPI(title="Belaku: Bengaluru Safety Navigator")
 
@@ -53,4 +55,8 @@ async def get_safe_route(request: RouteRequest):
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.exception("Unexpected error during route safety evaluation: %s", e)
+        raise HTTPException(
+            status_code=500,
+            detail="Internal error while evaluating route safety.",
+        )

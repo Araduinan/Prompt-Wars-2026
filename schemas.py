@@ -1,12 +1,19 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 from typing import List, Optional
 
 
 class RouteRequest(BaseModel):
-    origin: str
-    destination: str
-    travel_mode: str = "walking"
-    time_of_day: Optional[str] = "night"
+    origin: str = Field(min_length=2, max_length=120)
+    destination: str = Field(min_length=2, max_length=120)
+    travel_mode: str = Field(default="walking", max_length=20)
+    time_of_day: Optional[str] = Field(default="night", max_length=20)
+
+    @field_validator("origin", "destination", "travel_mode", "time_of_day")
+    @classmethod
+    def _normalize_text(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        return " ".join(value.strip().split())
 
 
 class SafetySegment(BaseModel):

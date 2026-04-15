@@ -3,6 +3,10 @@ from typing import Dict, List
 
 import requests
 
+ROUTES_API_URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
+REQUEST_TIMEOUT_SECONDS = 10
+MAX_ERROR_CHARS = 240
+
 
 def _to_bengaluru(query: str) -> str:
     lower = query.lower()
@@ -16,6 +20,20 @@ def _maps_key() -> str:
     if not api_key:
         raise ValueError("GOOGLE_API_KEY is missing in .env.")
     return api_key
+
+
+def _error_message(response: requests.Response) -> str:
+    try:
+        payload = response.json()
+        if isinstance(payload, dict):
+            if "error" in payload and isinstance(payload["error"], dict):
+                msg = payload["error"].get("message", "")
+                if msg:
+                    return msg[:MAX_ERROR_CHARS]
+            return str(payload)[:MAX_ERROR_CHARS]
+    except ValueError:
+        pass
+    return (response.text or "Unknown Routes API error.")[:MAX_ERROR_CHARS]
 
 
 def get_walking_route(origin: str, destination: str) -> Dict:
@@ -39,16 +57,19 @@ def get_walking_route(origin: str, destination: str) -> Dict:
         "languageCode": "en-US",
     }
 
-    response = requests.post(
-        "https://routes.googleapis.com/directions/v2:computeRoutes",
-        headers=headers,
-        json=body,
-        timeout=20,
-    )
-    if response.status_code != 200:
-        raise ValueError(
-            f"Routes API error ({response.status_code}): {response.text}"
+    try:
+        response = requests.post(
+            ROUTES_API_URL,
+            headers=headers,
+            json=body,
+            timeout=REQUEST_TIMEOUT_SECONDS,
         )
+    except requests.RequestException as exc:
+        raise ValueError(f"Routes API request failed: {exc}") from exc
+
+    if response.status_code != 200:
+        message = _error_message(response)
+        raise ValueError(f"Routes API error ({response.status_code}): {message}")
 
     payload = response.json()
     routes = payload.get("routes", [])

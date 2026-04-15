@@ -186,6 +186,10 @@ def main():
         st.write(f"- {reason}")
 
     st.subheader("Route Map")
+    st.caption(
+        "Safety legend: Green = Safe and grounded (70-100), "
+        "Yellow = Caution (45-69), Red = Unverified/high risk (0-44)."
+    )
     route_map = _draw_route_map(data.get("segments", []))
     st_folium(route_map, width=1100, height=520)
 

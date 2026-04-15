@@ -1,5 +1,6 @@
 import os
 import json
+import re
 from typing import Dict, List
 
 import vertexai
@@ -32,7 +33,48 @@ def _safe_json_parse(text: str) -> Dict:
     try:
         return json.loads(text)
     except json.JSONDecodeError:
-        return {}
+        # Handle model outputs wrapped in markdown code fences.
+        match = re.search(r"\{[\s\S]*\}", text)
+        if not match:
+            return {}
+        try:
+            return json.loads(match.group(0))
+        except json.JSONDecodeError:
+            return {}
+
+
+def _normalize_analysis(parsed: Dict, steps: List[Dict]) -> Dict:
+    segments = parsed.get("segments", [])
+    if not isinstance(segments, list):
+        return _fallback_analysis(steps)
+
+    normalized = []
+    for idx, step in enumerate(steps):
+        seg = segments[idx] if idx < len(segments) and isinstance(segments[idx], dict) else {}
+        score = int(seg.get("safety_score", 50))
+        score = max(0, min(100, score))
+        reasons = seg.get("grounded_reasons", [])
+        if not isinstance(reasons, list) or not reasons:
+            reasons = ["Model did not return reasons; conservative fallback used."]
+        normalized.append(
+            {
+                "instruction": seg.get("instruction", step.get("instruction", "Walk ahead")),
+                "polyline": seg.get("polyline", step.get("polyline", "")),
+                "safety_score": score,
+                "is_grounded": bool(seg.get("is_grounded", False)),
+                "grounded_reasons": [str(r)[:180] for r in reasons][:4],
+                "grounding_metadata": str(seg.get("grounding_metadata", "Model analysis."))[:220],
+            }
+        )
+    return {
+        "segments": normalized,
+        "actionable_insight": str(
+            parsed.get(
+                "actionable_insight",
+                "Prefer routes with active commercial frontage and lit junctions.",
+            )
+        )[:220],
+    }
 
 
 def _fallback_analysis(steps: List[Dict]) -> Dict:
@@ -54,6 +96,9 @@ def _fallback_analysis(steps: List[Dict]) -> Dict:
 
 
 def analyze_safety(steps: List[Dict]) -> Dict:
+    if not steps:
+        return {"segments": [], "actionable_insight": "No route steps available to analyze."}
+
     _init_vertex()
 
     model = GenerativeModel("gemini-3-flash")
@@ -89,7 +134,7 @@ Steps:
 
     generation_config = GenerationConfig(
         temperature=0.2,
-        max_output_tokens=900,
+        max_output_tokens=700,
     )
 
     try:
@@ -101,6 +146,6 @@ Steps:
         parsed = _safe_json_parse((response.text or "").strip())
         if not parsed or "segments" not in parsed:
             return _fallback_analysis(steps)
-        return parsed
+        return _normalize_analysis(parsed, steps)
     except Exception:
         return _fallback_analysis(steps)
