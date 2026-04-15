@@ -1,0 +1,12 @@
+fastapi
+uvicorn
+python-dotenv
+google-cloud-aiplatform>=1.40.0
+googlemaps  
+google-maps-platform-sdk  
+pydantic
+requests
+streamlit
+streamlit-folium
+folium
+polyline

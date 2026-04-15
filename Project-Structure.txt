@@ -1,0 +1,6 @@
+belaku/
+├── main.py              # FastAPI Entry Point
+├── schemas.py           # Pydantic Data Models
+├── grounding.py         # Google Grounding Lite Logic (Phase 2)
+├── requirements.txt     # Dependencies
+└── .env                 # API Keys (Local only)
